@@ -19,7 +19,7 @@ const selectCustomer = async (req, res) => {
     const { customer_id } = req.body || {};
     
 
-    if (!customer_id) {
+    if (!Number.isInteger(customer_id) || customer_id <= 0) {
         return res.status(400).json({
             message: "Customer ID is required"
         });
@@ -54,4 +54,19 @@ const selectCustomer = async (req, res) => {
     
 };
 
-module.exports = { getCustomers,selectCustomer };
+const getCurrentCustomer = async (req, res) => {
+    const customerId = req.session.customer_id;
+    if (!customerId) return res.status(401).json({ message: "Select a customer first" });
+    try {
+        const result = await pool.query("SELECT customer_id, customer_name FROM customers WHERE customer_id = $1", [customerId]);
+        if (!result.rows.length) {
+            delete req.session.customer_id;
+            return res.status(401).json({ message: "Customer session is no longer valid" });
+        }
+        return res.status(200).json(result.rows[0]);
+    } catch (err) {
+        return res.status(500).json({ message: "Failed to fetch current customer" });
+    }
+};
+
+module.exports = { getCustomers, selectCustomer, getCurrentCustomer };

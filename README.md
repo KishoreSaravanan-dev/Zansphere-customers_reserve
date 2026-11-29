@@ -1,220 +1,127 @@
-# Zansphere — Customer Reservation System
+# Zansphere Customer Reservation System
 
-A full-stack flash-sale reservation system designed to prevent overselling when multiple customers compete for limited inventory. Customers can reserve one unit for two minutes, confirm their reservation, or cancel it without making a payment.
+A full-stack demo where two customers compete for one unit. The backend enforces stock locking, idempotent reservation retries, ownership checks, cancellation, and a two-minute expiry.
 
-## Technology Stack
+## Run it in about a minute
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | React, Vite, JavaScript, TypeScript, CSS, Tailwind CSS |
-| Backend | Node.js, Express.js |
-| Database | PostgreSQL |
-| Customer identification | Express sessions |
-| API | REST, JSON |
-
-## Features
-
-- Two seeded demo customers: Nasreen Noor and Kishore Saravanan.
-- Customer switching without registration.
-- Product inventory and reservation management.
-- Two-minute, server-enforced reservation deadline.
-- Confirmation, cancellation and automatic expiration.
-- Transaction-based stock allocation and idempotent reservation creation.
-- Reservation ownership validation.
-
-## Architecture
-
-```mermaid
-flowchart TD
-    A[React frontend] -->|REST API and session cookie| B[Express backend]
-    B --> C[Reservation controllers]
-    B --> D[Expiration service]
-    C --> E[(PostgreSQL)]
-    D --> E
-```
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js and npm
-- PostgreSQL
-- Git
-
-### 1. Install dependencies
-
-Clone the repository using its GitHub clone URL, then open the repository root.
+Prerequisites: Node.js 20+, PostgreSQL 14+, and a running local PostgreSQL server. First-time package downloads may take longer.
 
 ```bash
+git clone https://github.com/KishoreSaravanan-dev/Zansphere-customers_reserve.git
+cd Zansphere-customers_reserve
 npm install
-cd backend
-npm install
+npm --prefix backend install
 ```
 
-### 2. Configure the backend
-
-Create `backend/.env`:
-
-```env
-PORT=5000
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=your_postgresql_password
-DB_NAME=zansphere_reservation
-SESSION_SECRET=replace_with_a_long_random_secret
-```
-
-Never commit the real `.env` file or database credentials.
-
-### 3. Initialize PostgreSQL
-
-Create the database:
-
-```sql
-CREATE DATABASE zansphere_reservation;
-```
-
-Connect to the new database and execute the table migration followed by the seed script. The intended script locations are `backend/migrations/001_create_tables.sql` and `backend/seeds/seed.sql`; adjust the paths if your repository uses a different layout.
+Create local configuration:
 
 ```bash
-psql -U postgres -d zansphere_reservation -f backend/migrations/001_create_tables.sql
-psql -U postgres -d zansphere_reservation -f backend/seeds/seed.sql
+# macOS/Linux
+cp backend/.env.example backend/.env
 ```
 
-The seed data contains two customers and an Apple AirPods 4 demo product priced at ₹14,000 with one available unit.
-
-### 4. Start the application
-
-Backend terminal (from repository root):
-
-```bash
-cd backend
-node server.js
+```powershell
+# Windows PowerShell
+Copy-Item backend/.env.example backend/.env
 ```
 
-Frontend terminal (from repository root):
+Open `backend/.env` and set `DB_PASSWORD` to your local PostgreSQL password. Then create the database and seed it:
 
 ```bash
+psql -U postgres -d postgres -c "CREATE DATABASE zansphere_reservation;"
+psql -U postgres -d zansphere_reservation -f db.sql
+```
+
+Build and start the application:
+
+```bash
+npm run build
+node backend/server.js
+```
+
+Open [http://localhost:5000](http://localhost:5000). The health endpoint is [http://localhost:5000/api/health](http://localhost:5000/api/health).
+
+If the database already exists, skip the `CREATE DATABASE` command. Never copy another developer's `.env` file.
+
+## Development mode
+
+After database setup, use two terminals:
+
+```bash
+# Terminal 1
+node backend/server.js
+```
+
+```bash
+# Terminal 2
 npm run dev
 ```
 
-- Frontend: http://localhost:5173
-- Backend: http://localhost:5000
-- Health endpoint: http://localhost:5000/api/health
+Open [http://localhost:5173](http://localhost:5173). Vite proxies `/api` to the backend on port 5000.
 
-Use `localhost` consistently so session cookies work correctly. The frontend must send requests with `credentials: "include"`, and the backend must allow credentialed CORS requests from the frontend origin.
+## Key behaviors
 
-## Database Design
+- Exactly one customer can reserve the final unit.
+- Retrying the same idempotency key returns the original reservation without another stock deduction.
+- Holds expire after 120 seconds according to database time.
+- Cancellation restores stock exactly once.
+- Customers cannot manage another customer's reservation.
+- Refresh restores the selected customer and active hold from the server session.
 
-| Table | Main columns |
+## Configuration
+
+Copy `backend/.env.example` to `backend/.env`; never commit the real file.
+
+| Variable | Purpose |
 | --- | --- |
-| `customers` | `customer_id`, `customer_name` |
-| `products` | `product_id`, `product_name`, `price`, `available_stock` |
-| `reservations` | `reservation_id`, `customer_id`, `product_id`, `status`, `created_at`, `expires_at`, `idempotency_key` |
+| `PORT` | Express port; `5000` locally. |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | PostgreSQL connection. |
+| `SESSION_SECRET` | Long random session-signing value; unique per environment. |
+| `COOKIE_SECURE` | `false` locally; set `true` for HTTPS. |
+| `FRONTEND_ORIGINS` | Comma-separated CORS allowlist for separately hosted frontends. |
+| `VITE_API_URL` | Optional frontend API URL; unset uses same-origin `/api`. |
 
-Reservations reference customers and products through foreign keys. Stock has a non-negative check constraint. A unique constraint on `(customer_id, idempotency_key)` prevents duplicate reservations for the same customer and key.
+## Deployment
 
-## API Reference
+For one HTTPS origin, build the UI and run Express; it serves both `dist` and `/api`:
 
-| Method | Endpoint | Purpose |
+```bash
+npm ci
+npm --prefix backend ci
+npm run build
+COOKIE_SECURE=true node backend/server.js
+```
+
+For a separately hosted frontend, build with `VITE_API_URL=https://api.example.com/api` and set `FRONTEND_ORIGINS=https://app.example.com` on the backend.
+
+Before publishing: use a new `SESSION_SECRET`, set `COOKIE_SECURE=true` behind HTTPS, use a persistent session store for production, and keep PostgreSQL private. If a secret was ever committed, rotate it and remove it from Git history first.
+
+## API
+
+All reservation operations use the customer stored in the session cookie.
+
+| Method | Endpoint | Description |
 | --- | --- | --- |
-| GET | `/api/health` | Backend health check |
-| GET | `/api/customers` | List demo customers |
-| POST | `/api/customers/select` | Establish customer session |
-| GET | `/api/products` | Retrieve product inventory |
-| POST | `/api/reservations` | Reserve one unit |
-| GET | `/api/reservations/:id` | Retrieve owned reservation |
-| POST | `/api/reservations/:id/confirm` | Confirm owned reservation |
-| POST | `/api/reservations/:id/cancel` | Cancel owned reservation |
+| `GET` | `/api/health` | Server/database health. |
+| `GET` | `/api/customers` | Demo customers. |
+| `POST` | `/api/customers/select` | Select a customer. |
+| `GET` | `/api/customers/me` | Current session customer. |
+| `GET` | `/api/products` | Inventory. |
+| `POST` | `/api/reservations` | Create/retry reservation. |
+| `GET` | `/api/reservations/active` | Current customer's active hold. |
+| `GET` | `/api/reservations/:id` | Owned reservation. |
+| `POST` | `/api/reservations/:id/confirm` | Confirm owned hold. |
+| `POST` | `/api/reservations/:id/cancel` | Cancel owned hold. |
 
-### Select a customer
+## Tests
 
-```json
-{
-  "customer_id": 1
-}
+```bash
+cd backend
+npm test
 ```
 
-### Create a reservation
+The suite creates and removes a synthetic database. The configured PostgreSQL user must have permission to create and drop databases; never use production credentials.
 
-```json
-{
-  "product_id": 1,
-  "idempotency_key": "demo-request-001"
-}
-```
+## License
 
-Keep the session cookie for subsequent reservation requests. A successful new reservation returns HTTP 201 and the reservation record. A retry with the same customer, product and key returns the existing reservation with HTTP 200. Reusing the same key for a different product returns HTTP 409.
-
-Typical errors include HTTP 400 for invalid input, 401 for missing customer session, 403 for another customer's reservation, 404 for missing resources and 409 for unavailable stock or conflicting reservation state.
-
-## Reservation Lifecycle
-
-```mermaid
-stateDiagram-v2
-    [*] --> active: Reserve / stock -1
-    active --> confirmed: Confirm / no stock change
-    active --> cancelled: Cancel / stock +1
-    active --> expired: Deadline reached / stock +1
-```
-
-| Operation | Available stock (starting with one unit) |
-| --- | --- |
-| Before reservation | 1 |
-| Active reservation | 0 |
-| Confirm reservation | 0 |
-| Cancel active reservation | 1 |
-| Expire active reservation | 1 |
-
-Confirmation does not decrement stock again because the unit was already removed from available inventory when reserved. Cancelled, expired and confirmed reservations are terminal states.
-
-## How Overselling Is Prevented
-
-Reservation creation runs inside a PostgreSQL transaction. The backend locks the customer row to serialize same-customer idempotency checks, then locks the product row using `SELECT ... FOR UPDATE`. It checks available inventory while holding the product lock, decrements stock, and inserts the reservation in the same transaction.
-
-If two customers attempt to reserve the last unit simultaneously, the second transaction waits for the product lock. Once the first transaction commits, the second sees zero available units and is rejected. A rollback reverses incomplete stock and reservation changes. The database check constraint provides an additional safeguard against negative stock.
-
-## Idempotency
-
-The client generates a unique idempotency key for each new reservation attempt and should reuse it when retrying that same request. The server checks the customer-scoped key before allocating stock. A repeated request returns the original reservation ID without allocating another unit. A key reused with different product details is rejected.
-
-## Expiration and Ownership
-
-The database stores the reservation deadline in `expires_at`. The frontend countdown is informational; the server checks the deadline before confirmation. The expiration service periodically releases expired active holds, and reservation creation also checks for expired holds on the requested product. Stock restoration and status changes are transactional and apply only to active reservations, preventing duplicate restoration.
-
-Reservation retrieval, confirmation and cancellation validate the customer ID stored in the session against the reservation owner. The demo customer picker is not production authentication.
-
-## Testing
-
-### Required backend test scenarios
-
-| Scenario | Expected result |
-| --- | --- |
-| Two customers reserve the last unit concurrently | Exactly one successful allocation; stock never negative |
-| Same idempotency key retried | Same reservation ID; stock deducted once |
-| Same key with different product | Conflict response |
-| Confirm after deadline | Rejected; expired stock released |
-| Cancel twice | Stock restored only once |
-| Another customer confirms or cancels | Forbidden |
-| New customer reserves after expiration | Released unit can be reserved |
-
-Run integration tests against a dedicated test database rather than the development database. Automated test implementation, the final test command and test results must be verified before submission; no passing test results are claimed here.
-
-### Manual frontend checks
-
-Verify customer selection, stock refresh, reserve-button validation, server-based countdown, confirmation, cancellation, expiration and return navigation. Check the layout on desktop and mobile.
-
-## Limitations
-
-- This is a fictional assessment product; no payment processing is performed.
-- Demo customer switching is intentionally not a production login system.
-- Local development configuration uses HTTP and a local database.
-- Final frontend integration, automated tests and clean-install verification should be completed before submission.
-
-## Author
-
-**Kishore S** — Full Stack Developer
-
-- [Portfolio](https://portfoliokishoreprocode.vercel.app/)
-- [LinkedIn](https://www.linkedin.com/in/kishoreprocode)
+Portfolio/demo project only; no real payments or production-grade authentication.

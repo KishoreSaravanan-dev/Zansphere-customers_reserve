@@ -5,12 +5,14 @@ const {
     createReservation,
     confirmReservation,
     cancelReservation,
-    getReservation
+    getReservation,
+    getActiveReservation
 } = require("../controllers/reservationController");
 
 const router = express.Router();
 
 router.post("/", createReservation);
+router.get("/active", getActiveReservation);
 router.get("/:id", getReservation);
 router.post("/:id/confirm", confirmReservation);
 router.post("/:id/cancel", cancelReservation);

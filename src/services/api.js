@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:5000/api";
+const API_URL = import.meta.env.VITE_API_URL || "/api";
 
 const request = async (endpoint, method = "GET", body) => {
 
@@ -23,6 +23,8 @@ const request = async (endpoint, method = "GET", body) => {
 export const getCustomers = () =>
     request("/customers");
 
+export const getCurrentCustomer = () => request("/customers/me");
+
 export const selectCustomer = (customer_id) =>
     request("/customers/select", "POST", { customer_id });
 
@@ -37,6 +39,8 @@ export const createReservation = (product_id, idempotency_key) =>
 
 export const getReservation = (id) =>
     request(`/reservations/${id}`);
+
+export const getActiveReservation = () => request("/reservations/active");
 
 export const confirmReservation = (id) =>
     request(`/reservations/${id}/confirm`, "POST");

@@ -1,7 +1,7 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import Product from "./Product";
 import Reservation from "./Reservation";
-import { createReservation } from "./services/api";
+import { createReservation, getActiveReservation, getCurrentCustomer } from "./services/api";
 
 function App() {
   const [customer, setCustomer] = useState(null);
@@ -12,6 +12,23 @@ function App() {
 
    const pendingRequest = useRef(null);
   const busy = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const restoreSession = async () => {
+      try {
+        const currentCustomer = await getCurrentCustomer();
+        const active = await getActiveReservation().catch(err => err.message === "No active reservation" ? null : Promise.reject(err));
+        if (cancelled) return;
+        setCustomer(currentCustomer);
+        if (active) { setReservation(active.reservation); setProduct(active.product); }
+      } catch (err) {
+        if (!cancelled && err.message !== "Select a customer first") setError(err.message);
+      }
+    };
+    restoreSession();
+    return () => { cancelled = true; };
+  }, []);
 
   const handleBuy = async (selectedProduct) => {
     if (busy.current || !customer || !selectedProduct) return;

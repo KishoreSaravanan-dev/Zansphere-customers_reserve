@@ -17,6 +17,25 @@ const getReservation = (req, res) => {
     return manageReservation(req, res, "get");
 };
 
+const getActiveReservation = async (req, res) => {
+    const customerId = req.session.customer_id;
+    if (!customerId) return res.status(401).json({ message: "Select a customer first" });
+    try {
+        const result = await pool.query(
+            `SELECT r.*, p.product_name, p.price, p.available_stock FROM reservations r
+             JOIN products p ON p.product_id = r.product_id
+             WHERE r.customer_id = $1 AND r.status = 'active' ORDER BY r.created_at DESC LIMIT 1`,
+            [customerId]
+        );
+        if (!result.rows.length) return res.status(404).json({ message: "No active reservation" });
+        const row = result.rows[0];
+        const { product_name, price, available_stock, ...reservation } = row;
+        return res.status(200).json({ reservation, product: { product_id: row.product_id, product_name, price, available_stock } });
+    } catch (err) {
+        return res.status(500).json({ message: "Failed to fetch active reservation" });
+    }
+};
+
 const createReservation = async (req, res) => {
 
     const customer_id = req.session.customer_id;
@@ -342,5 +361,6 @@ module.exports = {
     createReservation,
     confirmReservation,
     cancelReservation,
-    getReservation
+    getReservation,
+    getActiveReservation
 };
