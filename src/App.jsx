@@ -1,26 +1,86 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import Product from "./Product";
 import Reservation from "./Reservation";
-
-const customers = ["Nasreen Noor", "Kishore Saravanan"];
+import { createReservation } from "./services/api";
 
 function App() {
-  const [customer, setCustomer] = useState(customers[0]);
-  const [showReservation, setShowReservation] = useState(false);
+  const [customer, setCustomer] = useState(null);
+  const [reservation, setReservation] = useState(null);
+  const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+   const pendingRequest = useRef(null);
+  const busy = useRef(false);
+
+  const handleBuy = async (selectedProduct) => {
+    if (busy.current || !customer || !selectedProduct) return;
+
+    busy.current = true;
+
+    try {
+      setLoading(true);
+      setError("");
+
+      if (
+        !pendingRequest.current ||
+        pendingRequest.current.customer_id !== customer.customer_id ||
+        pendingRequest.current.product_id !== selectedProduct.product_id
+      ) {
+        pendingRequest.current = {
+          customer_id: customer.customer_id,
+          product_id: selectedProduct.product_id,
+          key: crypto.randomUUID()
+        };
+      }
+
+      const data = await createReservation(
+        selectedProduct.product_id,
+        pendingRequest.current.key
+      );
+
+      pendingRequest.current = null;
+
+      if (data.status !== "active") {
+        setError(`Reservation is ${data.status}`);
+        return;
+      }
+
+      setProduct(selectedProduct);
+      setReservation(data);
+
+    } catch (err) {
+      setError(err.message);
+
+    } finally {
+      busy.current = false;
+      setLoading(false);
+    }
+  };
+
+  const handleBack = () => {
+    setReservation(null);
+    setProduct(null);
+    setError("");
+  };
 
   return (
     <>
-      {showReservation ? (
+      {reservation ? (
         <Reservation
+          key={reservation.reservation_id}
           customer={customer}
-          onBack={() => setShowReservation(false)}
+          reservation={reservation}
+          product={product}
+          onBack={handleBack}
         />
       ) : (
         <Product
           customer={customer}
           setCustomer={setCustomer}
-          customers={customers}
-          onBuy={() => setShowReservation(true)}
+          onBuy={handleBuy}
+          loading={loading}
+          apiError={error}
         />
       )}
     </>

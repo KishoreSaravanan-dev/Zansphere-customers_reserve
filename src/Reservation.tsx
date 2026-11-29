@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { CheckCircle } from "lucide-react";
-// import { useNavigate } from "react-router-dom";
-import product_image from "./assets/Airpods.png";
+import product_image from "./assets/AirPods.png";
+import { getReservation, confirmReservation, cancelReservation } from "./services/api";
 
 import {
   Dialog,
@@ -14,39 +14,168 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
+interface Customer {
+  customer_id: number;
+  customer_name: string;
+}
+
+interface ReservationData {
+  reservation_id: string;
+  customer_id: number;
+  product_id: number;
+  status: "active" | "confirmed" | "cancelled" | "expired";
+  created_at: string;
+  expires_at: string;
+  idempotency_key: string;
+}
+
+interface ProductData {
+  product_id: number;
+  product_name: string;
+  price: number | string;
+  available_stock: number;
+}
+
 interface ReservationProps {
-  customer?: string;
+  customer: Customer;
+  reservation: ReservationData;
+  product: ProductData;
   onBack?: () => void;
 }
 
-function Reservation({ customer = "Nasreen Noor", onBack }: ReservationProps) {
-  const [time, setTime] = useState(120);
-  const [status, setStatus] = useState<"active" | "confirmed" | "cancelled">("active");
+function Reservation({
+  customer,
+  reservation,
+  product,
+  onBack
+}: ReservationProps) {
+
+  const [time, setTime] = useState(() =>
+    Math.max(
+      0,
+      Math.ceil(
+        (new Date(reservation.expires_at).getTime()
+          - Date.now()) / 1000
+      )
+    )
+  );
+  const [status, setStatus] = useState(reservation.status);
   const [dialogOpen, setDialogOpen] = useState(false);
-  // const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const id = reservation.reservation_id;
+  const price = Number(product.price).toLocaleString("en-IN");
 
   useEffect(() => {
-    if (status !== "active") return;
-    const expiry = Date.now() + time * 1000;
 
-    const timer = setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((expiry - Date.now()) / 1000));
+    if (status !== "active") return;
+
+    const expiry = new Date(reservation.expires_at).getTime();
+
+    const updateTimer = () => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((expiry - Date.now()) / 1000)
+      );
+
       setTime(remaining);
-      if (remaining === 0) clearInterval(timer);
-    }, 1000);
+    };
+
+    updateTimer();
+
+    const timer = setInterval(updateTimer, 1000);
 
     return () => clearInterval(timer);
-  },[status]);
+
+  }, [reservation.expires_at, status]);
+
 
   useEffect(() => {
-    if (time === 0 && status === "active") {
-        onBack?.();
-    }
-}, [time, status, onBack]);
+    if (status !== "active" || loading) return;
 
-  const handleConfirm = () => {
-    setStatus("confirmed");
-    setDialogOpen(true);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const checkStatus = async () => {
+      try {
+        const data = await getReservation(id);
+
+        if (!stopped) {
+          setStatus(data.status);
+        }
+
+      } catch (err) {
+        if (!stopped) {
+          setError((err as Error).message);
+        }
+
+      } finally {
+        if (!stopped) {
+          timer = setTimeout(checkStatus, 1000);
+        }
+      }
+    };
+
+    checkStatus();
+
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+
+  }, [id, status, loading]);
+
+
+  useEffect(() => {
+
+    if (status === "expired") {
+      onBack?.();
+    }
+
+  }, [status, onBack]);
+
+
+  const handleConfirm = async () => {
+
+    if (loading || status !== "active" || time === 0) return;
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await confirmReservation(id);
+
+      setStatus(data.status);
+      setDialogOpen(true);
+
+    } catch (err) {
+      setError((err as Error).message);
+
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancel = async () => {
+
+    if (loading || status !== "active") return;
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await cancelReservation(id);
+
+      setStatus(data.status);
+      onBack?.();
+
+    } catch (err) {
+      setError((err as Error).message);
+
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -68,14 +197,18 @@ function Reservation({ customer = "Nasreen Noor", onBack }: ReservationProps) {
               {status === "confirmed"
                 ? "Reservation Confirmed"
                 : status === "cancelled"
-                ? "Reservation Cancelled"
-                : "Active reservation"}
+                  ? "Reservation Cancelled"
+                  : status === "expired"
+                    ? "Reservation Expired"
+                    : "Active reservation"}
             </span>
             <h2>
               {status === "confirmed"
                 ? "Your product is confirmed!"
                 : status === "cancelled"
                 ? "Hold has been released"
+                : status === "expired"
+                ? "Your reservation has expired"
                 : "Your product is on hold"}
             </h2>
             <p className="timer-subtitle">
@@ -83,35 +216,57 @@ function Reservation({ customer = "Nasreen Noor", onBack }: ReservationProps) {
             </p>
 
             <div className="timer">
-              <h1 className={time === 0 ? "expired" : ""}>
-                {Math.floor(time / 60)}:{String(time % 60).padStart(2, "0")}
+              <h1 className={status === "expired" ? "expired" : ""}>
+                {String(Math.floor(time / 60)).padStart(2, "0")}:{String(time % 60).padStart(2, "0")}
               </h1>
 
-              {time === 0 && <p className="expired-text">Reservation Expired!</p>}
+              {status === "expired" && (
+                <p className="expired-text">
+                  Reservation Expired!
+                </p>
+              )}
 
-              <p className="stock-reserved-note">Stock reserved exclusively</p>
+              <p className="stock-reserved-note">
+                {status === "confirmed"
+                  ? "Stock permanently allocated"
+                  : status === "active"
+                  ? "Stock reserved exclusively"
+                  : "Stock released"}
+              </p>
             </div>
 
             <div className="reservation-actions">
               <button
                 type="button"
                 className="btn-confirm-res"
-                disabled={time === 0 || status !== "active"}
+                disabled={
+                  loading ||
+                  time === 0 ||
+                  status !== "active"
+                }
                 onClick={handleConfirm}
               >
-                {status === "confirmed" ? "Confirmed ✓" : "Confirm Reservation"}
+                {loading
+                  ? "Processing..."
+                  : status === "confirmed"
+                    ? "Confirmed ✓"
+                    : "Confirm Reservation"}
               </button>
               <button
                 type="button"
                 className="btn-cancel-res"
-                disabled={status === "confirmed"}
-                onClick={() => {
-                  setStatus("cancelled");
-                  if (onBack) onBack();
-                }}
+                disabled={loading || status !== "active"}
+                onClick={handleCancel}
               >
                 Cancel Reservation
               </button>
+
+              {error && (
+                <p style={{ color: "red", textAlign: "center" }}>
+                  {error}
+                </p>
+              )}
+
             </div>
 
             <p className="cancel-hint">
@@ -132,31 +287,38 @@ function Reservation({ customer = "Nasreen Noor", onBack }: ReservationProps) {
                 <span>Color: <strong>White</strong></span>
                 <span>QTY: 1-unit</span>
               </div>
-              <h3 className="summary-price">₹14,000</h3>
+              <h3 className="summary-price">₹{price}</h3>
             </div>
           </div>
 
           <div className="summary-breakdown">
             <div className="summary-row">
               <span className="summary-key">Reservation Reference</span>
-              <span className="summary-val mono">#ZAN-84920-X</span>
+              <span className="summary-val mono">{reservation.reservation_id}</span>
             </div>
             <div className="summary-row">
               <span className="summary-key">Reserved By</span>
-              <span className="summary-val">{customer}</span>
+              <span className="summary-val">{customer.customer_name}</span>
             </div>
             <div className="summary-row">
               <span className="summary-key">Hold Created At</span>
-              <span className="summary-val">14:30:14 UTC</span>
+              <span className="summary-val">
+                {new Date(reservation.created_at).toLocaleTimeString()}
+              </span>
             </div>
             <div className="summary-row">
               <span className="summary-key">Stock Allocation</span>
-              <span className="summary-val status-locked">Warehouse Locked</span>
+              <span className="summary-val status-locked">{status === "confirmed"
+                ? "Permanently Allocated"
+                : status === "active"
+                  ? "Warehouse Locked"
+                  : "Stock Released"}
+              </span>
             </div>
             <div className="summary-divider" />
             <div className="summary-row">
               <span className="summary-key">Item Subtotal</span>
-              <span className="summary-val">₹14,000</span>
+              <span className="summary-val">₹{price}</span>
             </div>
             <div className="summary-row">
               <span className="summary-key">Flash Hold Deposit</span>
@@ -165,13 +327,12 @@ function Reservation({ customer = "Nasreen Noor", onBack }: ReservationProps) {
             <div className="summary-divider" />
             <div className="summary-row total-row">
               <span className="summary-key">Total Value</span>
-              <span className="summary-val">₹14,000</span>
+              <span className="summary-val">₹{price}</span>
             </div>
           </div>
         </aside>
       </div>
 
-      {/* Reservation Confirmed Success Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogBody className="py-8 text-center">
@@ -181,7 +342,7 @@ function Reservation({ customer = "Nasreen Noor", onBack }: ReservationProps) {
             </DialogTitle>
             <DialogDescription className="mb-6 text-base">
               Your unit has been reserved successfully. Stock is now locked for{" "}
-              <span className="font-medium text-foreground">{customer}</span>.
+              <span className="font-medium text-foreground">{customer.customer_name}</span>.
             </DialogDescription>
             <div className="bg-muted/30 mb-6 rounded-lg p-4">
               <div className="mb-2 flex justify-between text-sm">
@@ -190,11 +351,11 @@ function Reservation({ customer = "Nasreen Noor", onBack }: ReservationProps) {
               </div>
               <div className="mb-2 flex justify-between text-sm">
                 <span>Reference:</span>
-                <span className="font-medium">#ZAN-84920-X</span>
+                <span className="font-medium">{reservation.reservation_id}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>Amount:</span>
-                <span className="font-medium">₹14,000</span>
+                <span className="font-medium">₹{price}</span>
               </div>
             </div>
           </DialogBody>

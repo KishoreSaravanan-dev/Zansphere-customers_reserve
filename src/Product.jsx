@@ -1,12 +1,9 @@
-import { useState } from "react";
 import logo from "./assets/zanSphere.png";
 import "./index.css";
 import product_image from "./assets/AirPods.png"
 import product_image1 from "./assets/Airpods1.png"
 import { useState, useEffect } from "react";
-import {getCustomers,selectCustomer} from "./services/api";
-
-const defaultCustomers = ["Nasreen Noor", "Kishore Saravanan"];
+import { getCustomers, selectCustomer, getProducts } from "./services/api";
 
 const productPath = [
   "Home",
@@ -20,49 +17,141 @@ const productPath = [
 ];
 
 function Product({
-  customer: propCustomer,
-  setCustomer: propSetCustomer,
-  customers = defaultCustomers,
+  customer,
+  setCustomer,
   onBuy,
+  loading,
+  apiError
 }) {
-  const [localCustomer, setLocalCustomer] = useState(customers[0]);
-  const customer = propCustomer ?? localCustomer;
-  const setCustomer = propSetCustomer ?? setLocalCustomer;
+  const [customers, setCustomers] = useState([]);
+  const [product, setProduct] = useState(null);
+  const [error, setError] = useState("");
+  const [selecting, setSelecting] = useState(false);
+
+  useEffect(() => {
+    getCustomers()
+      .then(data => setCustomers(data))
+      .catch(err => setError(err.message));
+  }, []);
+
+  useEffect(() => {
+    let stopped = false;
+    let timer;
+
+    const fetchProduct = async () => {
+      try {
+        const data = await getProducts();
+
+        if (!stopped) {
+          setProduct(data[0] || null);
+        }
+
+      } catch (err) {
+        if (!stopped) {
+          setProduct(null);
+          setError(err.message);
+        }
+      } finally {
+        if (!stopped) {
+          timer = setTimeout(fetchProduct, 1000);
+        }
+      }
+    };
+
+    fetchProduct();
+
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, []);
+
+  const handleCustomer = async (customer_id) => {
+    try {
+      setSelecting(true);
+      setError("");
+
+      const data = await selectCustomer(customer_id);
+
+      setCustomer(data.customer);
+
+    } catch (err) {
+      setCustomer(null);
+      setError(err.message);
+
+    } finally {
+      setSelecting(false);
+    }
+  };
+
+  const price = product
+    ? Number(product.price).toLocaleString("en-IN")
+    : "—";
 
   return (
     <>
-    <header className="topbar">
-      <a className="brand" href="/" aria-label="Zansphere home">
-        <img src={logo} alt="" />
-        <strong>Customer_Reserve</strong>
-      </a>
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="Zansphere home">
+          <img src={logo} alt="" />
+          <strong>Customer_Reserve</strong>
+        </a>
 
-      <nav className="main-nav" aria-label="Main navigation">
-        <a href="#holds">Products</a>
-        <a href="#inventory">Cart</a>
-      </nav>
+        <nav className="main-nav" aria-label="Main navigation">
+          <a href="#holds">Products</a>
+          <a href="#inventory">Cart</a>
+        </nav>
 
-      <label className="customer-picker">
-        <span className="customer-label">DEMO CUSTOMER:</span>
-        <span className="customer-initial">{customer[0]}</span>
-        <select
-          value={customer}
-          onChange={(event) => setCustomer(event.target.value)}
-          aria-label="Choose demo customer"
-        >
-          {customers.map((name) => <option key={name}>{name}</option>)}
-        </select>
-      </label>
+        <label className="customer-picker">
 
-      <button className="profile-button" aria-label="Profile">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="8" r="3" />
-          <path d="M6.5 19a5.5 5.5 0 0 1 11 0" />
-        </svg>
-      </button>
-    </header>
+          <span className="customer-label">
+            DEMO CUSTOMER:
+          </span>
 
-    <div className="product-breadcrumb">
+          <span className="customer-initial">
+            {customer?.customer_name?.[0] || "?"}
+          </span>
+
+          <select
+            value={customer?.customer_id ?? ""}
+            disabled={loading || selecting}
+            onChange={(event) =>
+              handleCustomer(Number(event.target.value))
+            }
+            aria-label="Choose demo customer"
+          >
+
+            <option value="" disabled>
+              Select Customer
+            </option>
+
+            {customers.map((c) => (
+              <option
+                key={c.customer_id}
+                value={c.customer_id}
+              >
+                {c.customer_name}
+              </option>
+            ))}
+
+          </select>
+
+        </label>
+
+        <button className="profile-button" aria-label="Profile">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="3" />
+            <path d="M6.5 19a5.5 5.5 0 0 1 11 0" />
+          </svg>
+        </button>
+      </header>
+
+      {(error || apiError) && (
+        <p className="api-error">
+          {error || apiError}
+        </p>
+      )}
+
+      <div className="product-breadcrumb">
         <nav aria-label="Breadcrumb">
           <ol>
             {productPath.map((item, index) => (
@@ -97,15 +186,15 @@ function Product({
         </div>
 
         <div className="side_panel">
-          <h2 className="product-title">Apple Airpods 4</h2>
+          <h2 className="product-title">{product?.product_name || "Loading product..."}</h2>
           <p className="product-description">
             Apple AirPods 4 Wireless Earbuds, Personalised Spatial Audio, Sweat and Water Resistant Bluetooth Headset (White, True Wireless)
           </p>
 
           <div className="price-container">
             <div className="price-row">
-              <span className="price-current">₹14,000</span>
-              <del className="price-original">₹19,000</del>
+              <span className="price-current">₹{price}</span>
+              <del className="price-original">₹{price - 5000}</del>
               <span className="price-badge">Flash Deal</span>
             </div>
             <p className="price-demo-note">Demo pricing • No transaction needed</p>
@@ -139,16 +228,33 @@ function Product({
             <div className="stock-status-row">
               <span className="status-indicator-dot"></span>
               <span className="stock-label">Live stock status:</span>
-              <span className="stock-count-highlight">1 unit available</span>
+              <span className="stock-count-highlight">{!product
+                ? "Stock unavailable"
+                : product.available_stock > 0
+                  ? `${product.available_stock} unit(s) available`
+                  : "Out of stock"}
+              </span>
             </div>
             <p className="queue-info-text">
-              Live queue active. When you click reserve, a 2-minute server hold guarantees this unit for customer <strong>{customer}</strong>.
+              Live queue active. When you click reserve, a 2-minute server hold guarantees this unit for customer <strong>{customer?.customer_name || "Not selected"}</strong>.
             </p>
           </div>
 
           <div className="action-group">
-            <button type="button" className="buy-btn" onClick={onBuy}>
-              Buy / Reserve Unit
+            <button type="button" className="buy-btn" disabled={
+              loading ||
+              selecting ||
+              !customer?.customer_id ||
+              !product ||
+              product.available_stock <= 0
+            }
+              onClick={() => onBuy(product)}
+            >
+              {loading
+                ? "Reserving..."
+                : product?.available_stock === 0
+                  ? "Out of Stock"
+                  : "Buy / Reserve Unit"}
             </button>
             <p className="reserve-note">Reserve one unit now. Confirm or cancel within 2 minutes.</p>
           </div>

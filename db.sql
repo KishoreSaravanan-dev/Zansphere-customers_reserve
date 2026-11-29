@@ -5,7 +5,7 @@ CREATE TABLE customers (
 
 CREATE TABLE products (
     product_id SERIAL PRIMARY KEY,
-    product_name VARCHAR(150) NOT NULL,
+    {product.product_name} VARCHAR(150) NOT NULL,
     price NUMERIC(10,2) NOT NULL CHECK (price >= 0),
     available_stock INTEGER NOT NULL CHECK (available_stock >= 0)
 );
@@ -40,7 +40,7 @@ VALUES
     ('Kishore Saravanan');
 
 INSERT INTO products (
-    product_name,
+    {product.product_name},
     price,
     available_stock
 )
