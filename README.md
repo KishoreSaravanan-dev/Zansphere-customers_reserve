@@ -2,6 +2,10 @@
 
 A full-stack demo where two customers compete for one unit. The backend enforces stock locking, idempotent reservation retries, ownership checks, cancellation, and a two-minute expiry.
 
+## Demo Video
+
+Watch the full walkthrough in [`Demo_video/zansphere-customers-reserve.mp4`](./Demo_video/zansphere-customers-reserve.mp4).
+
 ## Run it in about a minute
 
 Prerequisites: Node.js 20+, PostgreSQL 14+, and a running local PostgreSQL server. First-time package downloads may take longer.

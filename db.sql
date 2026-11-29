@@ -1,5 +1,3 @@
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
 CREATE TABLE customers (
     customer_id SERIAL PRIMARY KEY,
     customer_name VARCHAR(100) NOT NULL
@@ -53,10 +51,21 @@ VALUES (
 );
 
 SELECT * FROM customers;
-
 SELECT * FROM products;
-
 SELECT * FROM reservations;
 
-CREATE INDEX reservations_active_expiration_idx ON reservations (product_id, expires_at) WHERE status = 'active';
+SELECT version(), current_database(), inet_server_port();
+
+UPDATE products
+SET available_stock = 1
+WHERE product_id = 1;
+
+
+
+
+
+
+
+
+
 

@@ -178,6 +178,17 @@ function Reservation({
     }
   };
 
+  const handleBackClick = async () => {
+    if (loading) return;
+
+    if (status === "active") {
+      await handleCancel();
+      return;
+    }
+
+    onBack?.();
+  };
+
   return (
     <div className="reservation-page">
       <div className="reservation-container">
@@ -187,7 +198,12 @@ function Reservation({
             <p className="demo-badge">Demo</p>
           </div>
 
-          <button type="button" className="back" onClick={onBack}>
+          <button
+            type="button"
+            className="back"
+            disabled={loading}
+            onClick={handleBackClick}
+          >
             <span className="back-arrow" aria-hidden="true">←</span>
             <h5>Back to product</h5>
           </button>
