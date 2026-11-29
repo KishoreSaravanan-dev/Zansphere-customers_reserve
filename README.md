@@ -132,4 +132,4 @@ The suite creates and removes a synthetic database. The configured PostgreSQL us
 
 ## License
 
-Portfolio/demo project only; no real payments or production-grade authentication.
+Kishore S/demo project only; no real payments or production-grade authentication.
