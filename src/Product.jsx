@@ -1,9 +1,10 @@
 import { useState } from "react";
 import logo from "./assets/zanSphere.png";
 import "./index.css";
-// import flash from "./assets/icons8-flash-sale-64.png";
 import product_image from "./assets/AirPods.png"
 import product_image1 from "./assets/Airpods1.png"
+import { useState, useEffect } from "react";
+import {getCustomers,selectCustomer} from "./services/api";
 
 const defaultCustomers = ["Nasreen Noor", "Kishore Saravanan"];
 
@@ -88,7 +89,6 @@ function Product({
       <div className="product-details-section">
         <div className="product_image">
           <div className="stock-badge">
-            {/* <img src={flash} alt="" className="flash-icon" /> */}
             <p>Limited Stock</p>
           </div>
           <img src={product_image} alt="AirPods" className="product-main-img" width="200" height="200" />

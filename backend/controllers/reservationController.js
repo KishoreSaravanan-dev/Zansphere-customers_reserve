@@ -1,5 +1,9 @@
 const pool = require("../config/db");
 
+const {
+    releaseExpiredReservations
+} = require("../services/expirationService");
+
 
 const confirmReservation = (req, res) => {
     return manageReservation(req, res, "confirmed");
@@ -92,8 +96,16 @@ const createReservation = async (req, res) => {
             });
         }
 
+        // Release expired reservations
+    const released = await releaseExpiredReservations(
+        client,
+        product_id
+    );
+
         // Check available stock
-        if (product.rows[0].available_stock <= 0) {
+        const availableStock = product.rows[0].available_stock + released;    
+    
+        if (availableStock <= 0) {
             await client.query("ROLLBACK");
 
             return res.status(409).json({

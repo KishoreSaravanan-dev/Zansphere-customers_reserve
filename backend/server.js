@@ -8,6 +8,10 @@ const session = require("express-session");
 const app = express();
 const reservationRoutes = require("./routes/reservationRoutes");
 
+const {
+    expireReservations
+} = require("./services/expirationService");
+
 app.use(express.json());
 
 app.use(cors({
@@ -56,4 +60,10 @@ app.get("/api/health", async (req, res) => {
 
 app.listen(process.env.PORT, () => {
     console.log(`Server running on port ${process.env.PORT}`);
+    const runExpiration = async () => {
+        await expireReservations();
+        setTimeout(runExpiration, 1000);
+    };
+
+    runExpiration();
 });
