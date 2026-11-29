@@ -7,7 +7,7 @@ A full-stack demo where two customers compete for one unit. The backend enforces
 Watch the full walkthrough in 
 
 
-https://github.com/KishoreSaravanan-dev/Zansphere-customers_reserve/blob/main/Demo_video/zansphere-customers-reserve.mp4
+[https://github.com/KishoreSaravanan-dev/Zansphere-customers_reserve/blob/main/Demo_video/zansphere-customers-reserve.mp4](https://github.com/user-attachments/assets/fd84fa12-284a-4e0a-a372-095c154c8aa5)
 
 
 ## Run it in about a minute
