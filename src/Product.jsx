@@ -88,6 +88,10 @@ function Product({
     ? Number(product.price).toLocaleString("en-IN")
     : "—";
 
+  const originalPrice = product
+    ? (Number(product.price) + 5000).toLocaleString("en-IN")
+    : "—";
+
   return (
     <>
       <header className="topbar">
@@ -101,25 +105,25 @@ function Product({
           <a href="#inventory">Cart</a>
         </nav>
 
-        <label className="customer-picker">
-
-          <span className="customer-label">
+        <div className="customer-picker">
+          <label htmlFor="customer-select" className="customer-label">
             DEMO CUSTOMER:
-          </span>
+          </label>
 
           <span className="customer-initial">
             {customer?.customer_name?.[0] || "?"}
           </span>
 
           <select
+            id="customer-select"
             value={customer?.customer_id ?? ""}
             disabled={loading || selecting}
-            onChange={(event) =>
-              handleCustomer(Number(event.target.value))
-            }
+            onChange={(event) => {
+              const id = Number(event.target.value);
+              if (id) handleCustomer(id);
+            }}
             aria-label="Choose demo customer"
           >
-
             <option value="" disabled>
               Select Customer
             </option>
@@ -132,10 +136,8 @@ function Product({
                 {c.customer_name}
               </option>
             ))}
-
           </select>
-
-        </label>
+        </div>
 
         <button className="profile-button" aria-label="Profile">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -194,7 +196,7 @@ function Product({
           <div className="price-container">
             <div className="price-row">
               <span className="price-current">₹{price}</span>
-              <del className="price-original">₹{price - 5000}</del>
+              <del className="price-original">₹{originalPrice}</del>
               <span className="price-badge">Flash Deal</span>
             </div>
             <p className="price-demo-note">Demo pricing • No transaction needed</p>
