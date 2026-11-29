@@ -16,7 +16,14 @@ const getCustomers = async (req, res) => {
 };
 
 const selectCustomer = async (req, res) => {
-    const { customer_id } = req.body;
+    const { customer_id } = req.body || {};
+    
+
+    if (!customer_id) {
+        return res.status(400).json({
+            message: "Customer ID is required"
+        });
+    }
 
     try {
         const result = await pool.query(
@@ -38,10 +45,13 @@ const selectCustomer = async (req, res) => {
         });
 
     } catch (err) {
+        console.error("Customer selection error:", err);
+        
         res.status(500).json({
             message: "Customer selection failed"
         });
     }
+    
 };
 
 module.exports = { getCustomers,selectCustomer };
